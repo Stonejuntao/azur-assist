@@ -18,7 +18,17 @@ import numpy as np
 
 APP = os.environ.get('AZUR_APP', 'http://127.0.0.1:8520')
 TEMPLATE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'templates')
-GAME_PKG = 'com.manjuu.promilia.cloud'
+GAME_MATCH = ('promilia', 'manjuu')
+EXTRA_PKGS = tuple(p.strip() for p in os.environ.get('AZUR_PKGS', '').split(',') if p.strip())
+
+
+def is_game(pkg):
+    name = (pkg or '').lower()
+    if name == '':
+        return False
+    if any(name.startswith(p) or p in name for p in EXTRA_PKGS):
+        return True
+    return any(key in name for key in GAME_MATCH)
 
 # ---------- OCR ----------
 _ocr = None
@@ -128,17 +138,42 @@ def find_template(frame, name, threshold=0.80):
         return None
     gray_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     gray_tpl = cv2.cvtColor(tpl, cv2.COLOR_BGR2GRAY)
-    for scale in (0.9, 1.0, 1.1):
+    best = None
+    for scale in [round(0.5 + 0.1 * i, 2) for i in range(11)]:
         tpl_scaled = cv2.resize(gray_tpl, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
         if tpl_scaled.shape[0] >= gray_frame.shape[0] or tpl_scaled.shape[1] >= gray_frame.shape[1]:
             continue
         res = cv2.matchTemplate(gray_frame, tpl_scaled, cv2.TM_CCOEFF_NORMED)
         _, max_val, _, max_loc = cv2.minMaxLoc(res)
-        if max_val >= threshold:
+        if max_val >= threshold and (best is None or max_val > best[2]):
             cx = max_loc[0] + tpl_scaled.shape[1] / 2.0
             cy = max_loc[1] + tpl_scaled.shape[0] / 2.0
-            return (cx, cy, float(max_val))
-    return None
+            best = (cx, cy, float(max_val), scale)
+    if best is None:
+        return None
+    return best[:3]
+
+
+# 以 2453x1133 标定的按钮相对位移（像素），按屏幕高度等比缩放
+CLUSTER_OFFSETS = {
+    'skill': (-196, -91),
+    'ultimate': (233, 11),
+    'dodge': (25, 249),
+}
+
+
+def combat_points(frame, width, height, scale):
+    """用普攻图标做锚点，推算技能/大招/闪避的位置；找不到就返回 None。"""
+    hit = find_template(frame, 'attack', 0.70)
+    if hit is None:
+        return None
+    ax = hit[0] * scale
+    ay = hit[1] * scale
+    ratio = height / 1133.0
+    points = {'attack': (ax, ay)}
+    for name, (dx, dy) in CLUSTER_OFFSETS.items():
+        points[name] = (ax + dx * ratio, ay + dy * ratio)
+    return points
 
 
 # ---------- App 接口 ----------
@@ -279,6 +314,7 @@ class BattleRoutine(Routine):
     def __init__(self, brain):
         self.brain = brain
         self.index = 0
+        self.points = None
 
     def step(self, frame, state):
         if state == 'launcher':
@@ -298,8 +334,19 @@ class BattleRoutine(Routine):
                     return 900
         self.index += 1
         name, wait = self.ROTATION[self.index % len(self.ROTATION)]
-        px, py = self.POINTS[name]
-        self.brain.app.tap(self.brain.w * px, self.brain.h * py)
+        # 每 8 次或还没定位到时，用普攻图标重新锚定整套按钮
+        if self.points is None or self.index % 8 == 1:
+            located = combat_points(frame, self.brain.w, self.brain.h, self.brain.scale)
+            if located is not None:
+                if self.points is None:
+                    self.brain.log('战斗按钮已锚定：%d,%d' % (located['attack'][0], located['attack'][1]))
+                self.points = located
+        if self.points is not None:
+            x, y = self.points[name]
+        else:
+            px, py = self.POINTS[name]
+            x, y = self.brain.w * px, self.brain.h * py
+        self.brain.app.tap(x, y)
         return wait
 
 
@@ -348,7 +395,7 @@ class Brain:
         if self.state != 'idle':
             return False, '已经在跑：' + self.state
         screen = self.app.screen()
-        if not screen.get('pkg', '').startswith(GAME_PKG):
+        if not is_game(screen.get('pkg', '')):
             return False, '前台不是云游戏'
         self.w = screen.get('w', self.w)
         self.h = screen.get('h', self.h)
@@ -387,7 +434,7 @@ class Brain:
                 pw = screen.get('pw') or self.w
                 self.scale = float(self.w) / float(pw) if pw else 1.0
                 self.source = screen.get('src', 'a11y')
-                if not screen.get('pkg', '').startswith(GAME_PKG):
+                if not is_game(screen.get('pkg', '')):
                     self.log('前台不是云游戏，暂停')
                     time.sleep(3)
                     continue
