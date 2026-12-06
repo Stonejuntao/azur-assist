@@ -313,7 +313,13 @@ class StoryRoutine(Routine):
                 hit = self.brain.tap_text(keyword)
                 if hit:
                     return 900
-        for keyword in ('跳过', '自动播放', '全部跳过'):
+        # 剧情右上角的 SKIP：先按存图匹配（快），再靠 OCR 兜底
+        skip = find_template(frame, 'skip', 0.80)
+        if skip is not None:
+            self.brain.app.tap(skip[0] * self.brain.scale, skip[1] * self.brain.scale)
+            self.brain.log('剧情 → SKIP')
+            return 600
+        for keyword in ('跳过', 'skip', '自动播放', '全部跳过', '跳过剧情'):
             if self.brain.tap_text(keyword):
                 return 700
         self.brain.app.tap(self.brain.w / 2, self.brain.h * 0.45)
@@ -404,8 +410,9 @@ class Brain:
 
     def find_text(self, frame, keyword):
         """在画面里找文字，返回第一个匹配的中心点。"""
+        needle = keyword.lower()
         for text, cx, cy, score in self.ocr_items:
-            if keyword in text and score >= 0.5:
+            if needle in text.lower() and score >= 0.5:
                 # 识别坐标是抓帧空间的，换算回真实屏幕坐标
                 return (cx * self.scale, cy * self.scale)
         return None
