@@ -1,0 +1,70 @@
+{
+  "name": "local-azur-assist",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "dsh": ">=0.2.1-rc.2 <0.3.0-0"
+  },
+  "dshGo": {
+    "v": 1,
+    "title": { "zh": "星原助手", "en": "Azur Assist" },
+    "icon": "play",
+    "contributes": {
+      "composer.actions": [
+        {
+          "id": "open-home",
+          "label": { "zh": "星原助手", "en": "Azur" },
+          "icon": "play",
+          "effect": { "type": "open", "page": "panel:home" }
+        },
+        {
+          "id": "battle-toggle",
+          "label": { "zh": "战斗", "en": "Battle" },
+          "icon": "play"
+        }
+      ],
+      "composer.tools": [
+        {
+          "id": "story",
+          "label": { "zh": "跳过剧情", "en": "Skip" },
+          "icon": "play"
+        },
+        {
+          "id": "stop",
+          "label": { "zh": "停下", "en": "Stop" },
+          "icon": "stop"
+        }
+      ],
+      "composer.strip": [
+        { "id": "status", "icon": "play", "panel": "home" }
+      ],
+      "panels": [
+        {
+          "id": "home",
+          "title": { "zh": "星原助手", "en": "Azur Assist" },
+          "icon": "play",
+          "placement": ["chat.panel", "features"]
+        },
+        {
+          "id": "routines",
+          "title": { "zh": "套路与点位", "en": "Routines" },
+          "icon": "list",
+          "placement": ["session.tab", "features"]
+        },
+        {
+          "id": "log",
+          "title": { "zh": "运行记录", "en": "Runs" },
+          "icon": "history",
+          "placement": ["session.tab", "features"]
+        }
+      ]
+    }
+  }
+}

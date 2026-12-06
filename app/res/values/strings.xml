@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">星原助手</string>
+    <string name="a11y_desc">用来在游戏里按坐标点屏幕。只在你自己开启并点悬浮面板时动作。</string>
+</resources>

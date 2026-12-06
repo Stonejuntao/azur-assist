@@ -1,0 +1,71 @@
+{
+  "v": 1,
+  "package": "com.manjuu.promilia.cloud",
+  "appMatch": ["星原", "promilia"],
+  "calibrated": true,
+  "maxRunMs": 1800000,
+  "adb": { "enabled": true, "address": "127.0.0.1:5555" },
+  "points": {
+    "center": { "x": 0.5, "y": 0.45, "label": "画面中央" },
+    "attack": { "x": 0.785, "y": 0.72, "label": "普攻" },
+    "skill": { "x": 0.705, "y": 0.64, "label": "技能" },
+    "ultimate": { "x": 0.88, "y": 0.73, "label": "大招" },
+    "dodge": { "x": 0.795, "y": 0.94, "label": "闪避" },
+    "sprint": { "x": 0.82, "y": 0.55, "label": "冲刺" },
+    "kibo": { "x": 0.905, "y": 0.9, "label": "奇波技能" },
+    "bag": { "x": 0.085, "y": 0.19, "label": "左侧任务/背包" },
+    "homeQuick": { "x": 0.175, "y": 0.19, "label": "左侧家园" },
+    "mail": { "x": 0.665, "y": 0.055, "label": "邮件/旅录" },
+    "gift": { "x": 0.71, "y": 0.055, "label": "福利" },
+    "activity": { "x": 0.75, "y": 0.052, "label": "活动" },
+    "gacha": { "x": 0.79, "y": 0.052, "label": "祈愿" },
+    "homeEntry": { "x": 0.825, "y": 0.052, "label": "家园入口" },
+    "kiboEntry": { "x": 0.87, "y": 0.052, "label": "奇波入口" },
+    "bagEntry": { "x": 0.905, "y": 0.052, "label": "背包" },
+    "closeX": { "x": 0.955, "y": 0.05, "label": "关闭页面" }
+  },
+  "routines": {
+    "battle": {
+      "title": "战斗连点",
+      "loop": true,
+      "durationMs": 900000,
+      "steps": [
+        { "ensureGame": true, "timeoutMs": 60000 },
+        { "tap": "attack" }, { "wait": 250 },
+        { "tap": "attack" }, { "wait": 250 },
+        { "tap": "skill" }, { "wait": 500 },
+        { "tap": "attack" }, { "wait": 300 },
+        { "tap": "ultimate" }, { "wait": 600 },
+        { "tap": "attack" }, { "wait": 250 },
+        { "tap": "dodge" }, { "wait": 800 }
+      ]
+    },
+    "story": {
+      "title": "跳过剧情",
+      "loop": true,
+      "durationMs": 600000,
+      "steps": [
+        { "ensureGame": true, "timeoutMs": 60000 },
+        { "tap": "center" }, { "wait": 650 }
+      ]
+    },
+    "collect": {
+      "title": "挂机采集",
+      "loop": true,
+      "durationMs": 600000,
+      "steps": [
+        { "ensureGame": true, "timeoutMs": 60000 },
+        { "tap": "center" }, { "wait": 2500 }
+      ]
+    },
+    "daily": {
+      "title": "每日领取",
+      "loop": false,
+      "calibrated": false,
+      "steps": [
+        { "ensureGame": true, "timeoutMs": 60000 },
+        { "tap": "mail" }, { "wait": 1200 }
+      ]
+    }
+  }
+}

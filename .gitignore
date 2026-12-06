@@ -1,0 +1,19 @@
+# 构建产物
+app/build/
+build/
+*.apk
+*.jks
+*.keystore
+
+# 运行数据
+brain/brain.log
+plugin/data/history.json
+__pycache__/
+*.pyc
+node_modules/
+
+# 本地截图与日志
+shots/
+*.log
+
+.git-token
