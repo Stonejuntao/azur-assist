@@ -67,3 +67,14 @@ def classify(ocr_items, frame):
 - 认游戏包名用子串匹配（`promilia` / `manjuu` / `azurpromilia`），云版、完整版、国际版都覆盖，
   可用 `AZUR_PKGS` 环境变量补充；
 - App 的悬浮面板用 dp 布局，点击坐标按当前真实分辨率换算，横竖屏切换时投影自动重建。
+
+## 模板与匹配顺序
+
+战斗按钮用独立的小图模板（`brain/templates/*.png`），运行时只在右下角 ROI 里找：
+
+1. 先找 `attack.png`（全尺度 0.5–1.5），拿到锚点和缩放；
+2. 其余按钮在锚点缩放 ±0.15 的窗口里找，命中就用命中的位置；
+3. 没命中的用锚点加固定偏移推算（`CLUSTER_OFFSETS`）；
+4. 还没有就用相对比例兜底。
+
+加一个新按钮：截一张游戏画面，`python3 tools/crop_template.py 图名 名字 中心x 中心y 边长`。

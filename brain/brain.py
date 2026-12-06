@@ -132,47 +132,68 @@ def load_template(name):
     return img
 
 
-def find_template(frame, name, threshold=0.80):
+def find_template(frame, name, threshold=0.80, scales=None, roi=None):
+    """在 frame（可限定 ROI）里找模板，返回 (x, y, score, scale)，坐标是 frame 空间。"""
     tpl = load_template(name)
     if tpl is None:
         return None
-    gray_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     gray_tpl = cv2.cvtColor(tpl, cv2.COLOR_BGR2GRAY)
+    x0, y0 = 0, 0
+    region = frame
+    if roi is not None:
+        x0, y0, x1, y1 = roi
+        region = frame[max(0, y0):y1, max(0, x0):x1]
+        if region.size == 0:
+            return None
+    gray_frame = cv2.cvtColor(region, cv2.COLOR_BGR2GRAY)
+    if scales is None:
+        scales = [round(0.5 + 0.1 * i, 2) for i in range(11)]
     best = None
-    for scale in [round(0.5 + 0.1 * i, 2) for i in range(11)]:
+    for scale in scales:
+        if scale <= 0:
+            continue
         tpl_scaled = cv2.resize(gray_tpl, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
         if tpl_scaled.shape[0] >= gray_frame.shape[0] or tpl_scaled.shape[1] >= gray_frame.shape[1]:
             continue
         res = cv2.matchTemplate(gray_frame, tpl_scaled, cv2.TM_CCOEFF_NORMED)
         _, max_val, _, max_loc = cv2.minMaxLoc(res)
         if max_val >= threshold and (best is None or max_val > best[2]):
-            cx = max_loc[0] + tpl_scaled.shape[1] / 2.0
-            cy = max_loc[1] + tpl_scaled.shape[0] / 2.0
+            cx = x0 + max_loc[0] + tpl_scaled.shape[1] / 2.0
+            cy = y0 + max_loc[1] + tpl_scaled.shape[0] / 2.0
             best = (cx, cy, float(max_val), scale)
-    if best is None:
-        return None
-    return best[:3]
+    return best
 
 
-# 以 2453x1133 标定的按钮相对位移（像素），按屏幕高度等比缩放
+# 以 2453x1133 标定的按钮相对位移（像素），找不到图时按屏幕高度等比推算
 CLUSTER_OFFSETS = {
     'skill': (-196, -91),
     'ultimate': (233, 11),
     'dodge': (25, 249),
 }
+COMBAT_NAMES = ('attack', 'skill', 'ultimate', 'dodge')
 
 
-def combat_points(frame, width, height, scale):
-    """用普攻图标做锚点，推算技能/大招/闪避的位置；找不到就返回 None。"""
-    hit = find_template(frame, 'attack', 0.70)
-    if hit is None:
-        return None
-    ax = hit[0] * scale
-    ay = hit[1] * scale
-    ratio = height / 1133.0
-    points = {'attack': (ax, ay)}
-    for name, (dx, dy) in CLUSTER_OFFSETS.items():
-        points[name] = (ax + dx * ratio, ay + dy * ratio)
+def locate_buttons(frame, width, height, scale):
+    """逐个按钮存图匹配（右下角 ROI）；匹配不到的用普攻锚点推算，再不行用相对比例。"""
+    fh, fw = frame.shape[:2]
+    roi = (int(fw * 0.50), int(fh * 0.38), fw, fh)
+    points = {}
+    base_scale = 1.0
+    attack = find_template(frame, 'attack', 0.70, roi=roi)
+    if attack is not None:
+        points['attack'] = (attack[0] * scale, attack[1] * scale)
+        base_scale = attack[3]
+    for name in ('skill', 'ultimate', 'dodge', 'kibo', 'sprint'):
+        window = [round(max(0.35, base_scale - 0.15) + 0.05 * i, 2) for i in range(7)]
+        hit = find_template(frame, name, 0.72, scales=window, roi=roi)
+        if hit is not None:
+            points[name] = (hit[0] * scale, hit[1] * scale)
+    if 'attack' in points:
+        ax, ay = points['attack']
+        ratio = height / 1133.0
+        for name, (dx, dy) in CLUSTER_OFFSETS.items():
+            if name not in points:
+                points[name] = (ax + dx * ratio, ay + dy * ratio)
     return points
 
 
@@ -336,10 +357,11 @@ class BattleRoutine(Routine):
         name, wait = self.ROTATION[self.index % len(self.ROTATION)]
         # 每 8 次或还没定位到时，用普攻图标重新锚定整套按钮
         if self.points is None or self.index % 8 == 1:
-            located = combat_points(frame, self.brain.w, self.brain.h, self.brain.scale)
-            if located is not None:
+            located = locate_buttons(frame, self.brain.w, self.brain.h, self.brain.scale)
+            if located:
                 if self.points is None:
-                    self.brain.log('战斗按钮已锚定：%d,%d' % (located['attack'][0], located['attack'][1]))
+                    names = ','.join(sorted(located))
+                    self.brain.log('按钮匹配：' + names)
                 self.points = located
         if self.points is not None:
             x, y = self.points[name]

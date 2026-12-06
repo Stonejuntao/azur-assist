@@ -44,6 +44,20 @@ App  ──(127.0.0.1:8520  /frame.jpg /screen /tap)──  大脑
 | 主界面 | 编队 / UID | 按套路 |
 | 其他 | — | 战斗节奏（普攻→技能→大招→闪避） |
 
+## 按钮模板（存图匹配）
+
+战斗按钮不是写死坐标，而是**每个按钮存一张小图**，运行时在画面右下角按图找：
+
+- `brain/templates/` 里：`attack.png` 普攻、`skill.png` 技能、`ultimate.png` 大招、
+  `dodge.png` 闪避、`kibo.png` 奇波、`sprint.png` 冲刺；
+- 匹配顺序：逐按钮存图匹配 → 用普攻锚点推算 → 相对比例兜底；
+- 换手机、换分辨率、游戏改版挪了位置，重裁一张小图就行：
+
+```sh
+python3 brain/tools/crop_template.py 截图.png skill 1729 725 150
+python3 brain/tools/selfcheck.py 截图.png   # 自检：页面判断 + 所有模板命中情况
+```
+
 ## 安装
 
 ### App
