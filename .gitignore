@@ -17,3 +17,8 @@ shots/
 *.log
 
 .git-token
+.device.json
+.poll.js
+.poll.log
+.auth-ok
+.repo.json
