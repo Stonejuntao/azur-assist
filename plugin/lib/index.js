@@ -1,6 +1,8 @@
 // 星原助手：用 ADB（或 dsh-go 手机桥）在《云·蓝色星原：旅谣》里模拟手指点屏幕。
 // 只发真实的触摸动作，不碰游戏数据包。
 import fs from 'node:fs'
+import net from 'node:net'
+import { spawn } from 'node:child_process'
 import { PhoneBridge } from './bridge.js'
 import { CONFIG_PATH, clearHistory, loadConfig, readHistory } from './config.js'
 import { makePhone } from './device.js'
@@ -10,6 +12,27 @@ export const name = 'local-azur-assist'
 
 export function apply(ctx) {
   ctx.inject(['dshGo'], (ctx) => {
+    // 大脑看护：引擎在，大脑就该在。掉线就拉起来（对付崩溃和引擎重启）
+    const BRAIN = process.env.DSH_AZUR_BRAIN || '/root/workspace/brain/brain.py'
+    const brainUp = () => new Promise((resolve) => {
+      const socket = net.connect({ host: '127.0.0.1', port: 8521 })
+      const done = (value) => { try { socket.destroy() } catch {} ; resolve(value) }
+      socket.setTimeout(800)
+      socket.once('connect', () => done(true))
+      socket.once('timeout', () => done(false))
+      socket.once('error', () => done(false))
+    })
+    const ensureBrain = async () => {
+      if (await brainUp()) return
+      try {
+        const child = spawn('python3', [BRAIN], { detached: true, stdio: 'ignore' })
+        child.unref()
+      } catch {}
+    }
+    ensureBrain()
+    const brainTimer = setInterval(ensureBrain, 20000)
+    try { ctx.effect(() => () => clearInterval(brainTimer)) } catch {}
+
     const bridge = new PhoneBridge()
     let cfg = loadConfig()
     let cfgMtime = 0
